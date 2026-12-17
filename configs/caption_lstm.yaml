@@ -1,0 +1,16 @@
+# Simple LSTM captioning: the photo fills the memory once, before the first word.
+# python -m src.cli train --task caption --config configs/caption_lstm.yaml
+
+data_dir: classification_data_square_288
+encoder_checkpoint: outputs/square_288_400_wd005/best.pt
+output_dir: outputs/caption/lstm_run2
+seed: 42
+min_count: 5          # Words seen fewer times in training become UNKNOWN.
+epochs: 20
+batch_size: 128
+learning_rate: 0.001
+decoder:
+  embedding_size: 256
+  memory_size: 512
+  dropout: 0.5
+  compare_photos: true   # Run 1 was false: its first memory was almost the same for every bird.
