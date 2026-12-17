@@ -63,8 +63,8 @@ containing only `this`, lowercases text, normalizes whitespace, and removes
 repeated captions within each image. Punctuation and spelling are preserved.
 It does not guess spelling corrections for bird terminology.
 
-Cleaned captions go to `classification_data/captions/<split>/<species>/<image>.txt`.
-The counts in `classification_data/caption_cleaning.txt` cover retained images
+Cleaned captions go to `classification_data_square_288/captions/<split>/<species>/<image>.txt`.
+The counts in `classification_data_square_288/caption_cleaning.txt` cover retained images
 only. Expected output: 116,562 captions across 11,787 caption files.
 
 The EDA found no unreadable images and no severe imbalance, so neither requires
