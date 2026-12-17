@@ -1,5 +1,5 @@
 # Scores a trained decoder on a whole split and saves every caption, plus good and bad examples.
-# python -m src.evaluation.caption_report --checkpoint outputs/caption/lstm/best.pt
+# python -m src.evaluation.caption_report --checkpoint outputs/caption/attention/best.pt
 # Use --split test only once, at the very end.
 import argparse
 import json
@@ -60,7 +60,7 @@ def save_examples(rows, split, destination):
 
 def main():
     parser = argparse.ArgumentParser(description="Score a caption decoder on one split.")
-    parser.add_argument("--checkpoint", default="outputs/caption/lstm/best.pt")
+    parser.add_argument("--checkpoint", default="outputs/caption/attention/best.pt")
     parser.add_argument("--split", default="val", choices=["val", "test"])
     args = parser.parse_args()
 

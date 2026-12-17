@@ -46,7 +46,7 @@ def main():
             return
         from src.evaluation.caption_predict import predict_caption
 
-        predict_caption(args.image, args.checkpoint or "outputs/caption/lstm/best.pt")
+        predict_caption(args.image, args.checkpoint or "outputs/caption/attention/best.pt")
         return
     if args.command == "train":
         from src.training.trainer import train_model
