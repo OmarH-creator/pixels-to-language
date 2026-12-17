@@ -1,6 +1,9 @@
 # Cheap bug detector: can the decoder memorise one caption for each of 10 photos?
 # If it cannot, something is broken, and full training would only waste time.
 # Run: python -m src.training.caption_check
+# With attention: python -m src.training.caption_check --attention
+import argparse
+
 import torch
 from torch import nn
 
@@ -13,6 +16,9 @@ STEPS = 300
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Check that the decoder can memorise 10 captions.")
+    parser.add_argument("--attention", action="store_true")
+    args = parser.parse_args()
     torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     captions = read_captions(DATA_DIR, "train")
@@ -29,7 +35,7 @@ def main():
     grids, numbers = make_batch([dataset[items[i * gap]] for i in range(PHOTOS)])
     grids, numbers = grids.to(device), numbers.to(device)
 
-    decoder = CaptionDecoder(len(word_list), dropout=0.0, compare_photos=True).to(device)
+    decoder = CaptionDecoder(len(word_list), dropout=0.0, compare_photos=True, attention=args.attention).to(device)
     optimizer = torch.optim.Adam(decoder.parameters(), lr=0.001)
     criterion = nn.CrossEntropyLoss(ignore_index=PADDING)
     for step in range(1, STEPS + 1):

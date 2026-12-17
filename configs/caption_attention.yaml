@@ -1,0 +1,19 @@
+# LSTM with attention: it looks at the 81 regions again before every word.
+# Same as caption_lstm.yaml except the attention lines, so the comparison with it is fair.
+# python -m src.cli train --task caption --config configs/caption_attention.yaml
+
+data_dir: classification_data_square_288
+encoder_checkpoint: outputs/square_288_400_wd005/best.pt
+output_dir: outputs/caption/attention
+seed: 42
+min_count: 5          # Words seen fewer times in training become UNKNOWN.
+epochs: 20
+batch_size: 128
+learning_rate: 0.001
+decoder:
+  embedding_size: 256
+  memory_size: 512
+  dropout: 0.5
+  compare_photos: true
+  attention: true
+  attention_size: 256   # Length of the notes used to score each region.
