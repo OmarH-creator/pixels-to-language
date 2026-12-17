@@ -6,10 +6,15 @@ from src.data.caption_dataset import END, PADDING, START, UNKNOWN
 
 
 class CaptionDecoder(nn.Module):
-    def __init__(self, word_count, grid_size=512, embedding_size=256, memory_size=512, dropout=0.5):
+    def __init__(
+        self, word_count, grid_size=512, embedding_size=256, memory_size=512, dropout=0.5, compare_photos=False
+    ):
         super().__init__()
         # Every word's own list of numbers. Starts random and is learned.
         self.embedding = nn.Embedding(word_count, embedding_size, padding_idx=PADDING)
+        # Run 1 did not have this step (False), and its first memory was almost the same for every bird.
+        # It subtracts what a typical photo has, so what is special about this bird stands out.
+        self.compare_photos = nn.BatchNorm1d(grid_size) if compare_photos else None
         # The photo's average fills both memories before the first word.
         self.first_whiteboard = nn.Linear(grid_size, memory_size)
         self.first_notebook = nn.Linear(grid_size, memory_size)
@@ -19,7 +24,10 @@ class CaptionDecoder(nn.Module):
 
     def start_memory(self, grids):
         average = grids.mean(dim=1)  # (batch, 81, 512) -> (batch, 512)
-        return torch.tanh(self.first_whiteboard(average)), torch.tanh(self.first_notebook(average))
+        if self.compare_photos is None:
+            return torch.tanh(self.first_whiteboard(average)), torch.tanh(self.first_notebook(average))
+        average = self.compare_photos(average)
+        return self.first_whiteboard(average), self.first_notebook(average)
 
     def step(self, last_words, memory):
         # One round: last word + old memory -> a score for every word + new memory.

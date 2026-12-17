@@ -29,7 +29,7 @@ def main():
     grids, numbers = make_batch([dataset[items[i * gap]] for i in range(PHOTOS)])
     grids, numbers = grids.to(device), numbers.to(device)
 
-    decoder = CaptionDecoder(len(word_list), dropout=0.0).to(device)
+    decoder = CaptionDecoder(len(word_list), dropout=0.0, compare_photos=True).to(device)
     optimizer = torch.optim.Adam(decoder.parameters(), lr=0.001)
     criterion = nn.CrossEntropyLoss(ignore_index=PADDING)
     for step in range(1, STEPS + 1):
