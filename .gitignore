@@ -22,6 +22,7 @@ outputs/
 *.zip
 
 *.pt
+final_models/
 outputs/baseline/
 outputs/classification/
 outputs/transfer_learning_backup_*/

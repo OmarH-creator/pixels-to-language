@@ -80,15 +80,31 @@ An end-to-end multimodal deep learning project on the **CUB-200-2011** birds dat
    python -m src.data.clean_captions
    ```
 
-### Trained weights
+### Run the final models (no training, no dataset needed)
 
-Model weights are not stored in Git; they are shared through the project's Google Drive link. Place the final classification model at:
+1. Download the `final_models` folder from the project's Google Drive link and put it in the repository root:
+   ```text
+   pixels-to-language/
+   └── final_models/
+       ├── classification.pt   # species (25-layer CNN, 71.5% test accuracy)
+       ├── colorization.pt     # grayscale -> colour (U-Net)
+       └── captioning.pt       # sentence (LSTM with attention)
+   ```
+2. From the repository root, run any bird photo (`.jpg`) through the three tasks:
+   ```bash
+   python -m src.cli predict --task classification --image path/to/bird.jpg
+   python -m src.cli predict --task colorization  --image path/to/bird.jpg
+   python -m src.cli predict --task caption       --image path/to/bird.jpg
+   ```
+   - Classification prints the top 5 species with their chances.
+   - Colorization saves `final_models/predictions/<photo>_compare.png` (grey | ours | real).
+   - Captioning prints one sentence.
 
-```text
-outputs/square_288_400_wd005/best.pt
-```
+Works best when the bird is large and near the centre of the photo: the models were trained on square crops around the bird.
 
-Evaluation, Grad-CAM, colorization and captioning all read the encoder from this path.
+### Trained weights for the scripts
+
+Evaluation, Grad-CAM, training colorization and captioning read the encoder from `outputs/square_288_400_wd005/best.pt`. To run them, copy `final_models/classification.pt` to that path.
 
 ---
 
@@ -241,7 +257,8 @@ Then open http://localhost:5000.
 
 ```text
 pixels-to-language/
-├── configs/                      # Run settings: cls_transfer, caption_lstm, caption_attention, color
+├── configs/                      # Run settings + bird_species.txt (the 200 species names)
+├── final_models/                 # The 3 final models from Drive (not committed)
 ├── notebooks/                    # Experiments: EDA, transfer learning, colorization on Colab
 ├── outputs/                      # Logs, curves, figures (model weights are not committed)
 ├── src/
@@ -257,6 +274,7 @@ pixels-to-language/
 │   │   ├── Evaluate_nobox.py
 │   │   ├── caption_metrics.py    # BLEU-4, ROUGE-L, colour check
 │   │   ├── caption_predict.py
+│   │   ├── classify_predict.py   # Species for one photo
 │   │   ├── caption_report.py
 │   │   ├── caption_looks.py      # Where attention looked
 │   │   ├── replay_to_mlflow.py   # Copies saved runs into MLflow

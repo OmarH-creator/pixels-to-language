@@ -34,12 +34,13 @@ def open_square_photo(image_path):
         return image.resize((PHOTO_SIZE, PHOTO_SIZE), Image.Resampling.BILINEAR)
 
 
-def predict_caption(image_path, checkpoint_path):
+def predict_caption(image_path, checkpoint_path, encoder_path=None):
     if not Path(image_path).is_file():
         raise SystemExit("Image not found: " + str(image_path))
     device = "cuda" if torch.cuda.is_available() else "cpu"
     decoder, word_list, checkpoint = load_decoder(checkpoint_path, device)
-    encoder = load_encoder(ROOT / checkpoint["encoder_checkpoint"], device)
+    # The encoder is the classification model; by default, the path saved at training time.
+    encoder = load_encoder(ROOT / (encoder_path or checkpoint["encoder_checkpoint"]), device)
     photo = photo_transform(open_square_photo(image_path)).unsqueeze(0).to(device)
     sentence = word_list.decode(decoder.write(photos_to_grids(encoder, photo))[0])
     print(sentence)
