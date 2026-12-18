@@ -3,7 +3,7 @@ from pathlib import Path
 
 project = Path(__file__).resolve().parents[2]
 source = project / "cvpr2016_cub" / "text_c10"
-dataset = project / "classification_data"
+dataset = project / "classification_data_square_288"  # same folder as preprocess.py
 if not (dataset / "complete.txt").is_file():
     raise ValueError("Run python -m src.data.preprocess successfully first.")
 
