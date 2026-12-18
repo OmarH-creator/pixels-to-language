@@ -83,12 +83,20 @@ class BaselineCNN(nn.Module):
             nn.Linear(512, num_classes),      # -> (Batch, 200)
         )
 
+    def forward_stages(self, x: torch.Tensor):
+        """
+        Run only the 5 residual stages and return each stage map.
+        Used by colouring: the U-Net decoder reads these skip features.
+        """
+        s1 = self.stage1(x)
+        s2 = self.stage2(s1)
+        s3 = self.stage3(s2)
+        s4 = self.stage4(s3)
+        s5 = self.stage5(s4)
+        return s1, s2, s3, s4, s5
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = self.stage1(x)
-        x = self.stage2(x)
-        x = self.stage3(x)
-        x = self.stage4(x)
-        x = self.stage5(x)
+        _, _, _, _, x = self.forward_stages(x)
 
         ##########################################################################
         # ATTENTION POOLING: weighted average, so important positions count more

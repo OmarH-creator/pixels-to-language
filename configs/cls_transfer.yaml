@@ -1,7 +1,7 @@
 # python -m src.cli train --task classification --config configs/cls_transfer.yaml
 # backbone can be resnet18, resnet34, or resnet50.
 
-data_dir: classification_data
+data_dir: classification_data_square_288   # made by python -m src.data.preprocess
 backbone: resnet18
 epochs: 10
 batch_size: 32
