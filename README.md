@@ -1,5 +1,17 @@
 # From Pixels to Language
-An end-to-end multimodal deep learning system built on the **CUB-200-2011** birds dataset. A shared visual CNN encoder backbone extracts spatial features for species classification (with Grad-CAM explainability), reconstructs degraded visual data via image colorization, and autoregressively generates natural language captions.
+
+An end-to-end multimodal deep learning project on the **CUB-200-2011** birds dataset (200 species, 11,788 photos, ten human-written captions per photo). One CNN encoder, trained from scratch, is the backbone of three tasks:
+
+1. **Classification**: recognise the bird species, with Grad-CAM to show where the model looks.
+2. **Colorization**: turn grayscale bird photos back into colour.
+3. **Captioning**: generate a sentence that describes the bird.
+
+**Classification results**
+
+| Model | Validation accuracy | Test accuracy |
+| --- | --- | --- |
+| Our CNN, trained from scratch (`BaselineCNN`) | 69.6% | 71.5% |
+| ImageNet-pretrained ResNet-18, fine-tuned | 65.0% | 64.8% |
 
 ---
 
@@ -7,7 +19,7 @@ An end-to-end multimodal deep learning system built on the **CUB-200-2011** bird
 
 ### Prerequisites
 - Python 3.10+ (tested on Python 3.12)
-- NVIDIA GPU with CUDA support recommended (CPU is fully supported as fallback)
+- An NVIDIA GPU with CUDA is recommended; everything also runs on the CPU, much more slowly.
 
 ### Installation
 
@@ -18,118 +30,114 @@ An end-to-end multimodal deep learning system built on the **CUB-200-2011** bird
    ```
 
 2. **Install PyTorch:**
-   - **For NVIDIA GPU (CUDA acceleration):**
+   - **NVIDIA GPU (CUDA):**
      ```bash
      pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
      ```
-   - **For CPU-only:**
+   - **CPU only:**
      ```bash
      pip install torch torchvision
      ```
 
-3. **Install project dependencies:**
+3. **Install the project dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Verify installation:**
+4. **Check the installation:**
    ```bash
-   python -c "import torch; print('PyTorch Version:', torch.__version__, '| CUDA Available:', torch.cuda.is_available())"
+   python -c "import torch; print('PyTorch', torch.__version__, '| CUDA available:', torch.cuda.is_available())"
    ```
 
 ---
 
 ## 2. Dataset Preparation
 
-1. Download the **CUB-200-2011** dataset from the official source or Hugging Face.
-2. Place the unzipped dataset folder named `CUB_200_2011` directly into the repository root:
+1. Download **CUB-200-2011** (`CUB_200_2011.tgz`, about 1.1 GB) from the [official page](https://www.vision.caltech.edu/datasets/cub_200_2011/) and extract it into the repository root:
    ```text
    pixels-to-language/
    └── CUB_200_2011/
        ├── images/
        ├── images.txt
+       ├── bounding_boxes.txt
        └── train_test_split.txt
    ```
-3. Run the data preprocessing pipeline:
+2. Prepare the photos:
    ```bash
    python -m src.data.preprocess
    ```
-   This resizes images to $224 \times 224$, removes known duplicates, allocates a balanced 6-image-per-species validation split, and outputs the directory structure:
+   This crops a square around each bird (from the bounding boxes), resizes it to 288 × 288, removes the known duplicate image, keeps the official test split, and holds out 6 training photos per species for validation:
    ```text
-   classification_data/
+   classification_data_square_288/
    ├── train/   (4,793 images across 200 species)
    ├── val/     (1,200 images across 200 species)
    └── test/    (5,794 images across 200 species)
    ```
+   It takes about 3 minutes on a laptop CPU. See [`PREPROCESSING.md`](PREPROCESSING.md) for the cleaning decisions.
 
-4. *(Optional — for captioning in Milestone 2)* Clean the captions:
+3. For captioning, put the human captions (`cvpr2016_cub/`, from Reed et al., 2016) in the repository root and clean them:
    ```bash
    python -m src.data.clean_captions
    ```
 
+### Trained weights
+
+Model weights are not stored in Git; they are shared through the project's Google Drive link. Place the final classification model at:
+
+```text
+outputs/square_288_400_wd005/best.pt
+```
+
+Evaluation, Grad-CAM, colorization and captioning all read the encoder from this path.
+
 ---
 
-## 3. Training the Custom CNN
+## 3. Classification
 
-The training engine automatically detects hardware (CUDA GPU or CPU), logs per-epoch training and validation loss/accuracy, manages model checkpoints based on validation accuracy records, and generates learning curves.
+### Train the CNN from scratch
 
-Run training with:
 ```bash
 python -m src.training.train
 ```
 
-### Outputs Produced:
-- **Best Model Checkpoint:** `outputs/checkpoints/baseline_v3_resnet18_best.pth`
-- **Training & Validation Curves:** `outputs/training_curves/exp6_v3_resnet18_25ep.png`
+Uses the GPU when available. Saves the best checkpoint (by validation accuracy) to `outputs/baseline/best.pt`, the per-epoch history to `outputs/baseline/history.json`, and the learning curves to `outputs/training_curves.png`.
 
----
+### Evaluate
 
-## 4. Model Explainability (Grad-CAM)
+```bash
+# Test accuracy and average per-species accuracy of the final model
+python -m src.evaluation.Evaluate_test
 
-To inspect what features the model focuses on for predictions:
+# Validation accuracy with bird crops vs. full photos (centre square, squeezed)
+python -m src.evaluation.Evaluate_nobox
+```
+
+### Grad-CAM
 
 ```bash
 python -m src.visualization.gradcam
 ```
 
-### How it works:
-- Hooks into the final convolutional stage (`stage4` in V3 ResNet-18) to extract $7 \times 7$ activation maps.
-- Computes class-specific gradients via backpropagation.
-- Randomly samples the validation set across all 200 bird species to find both **CORRECT** and **WRONG** predictions.
-- Saves a timestamped 3-column visualization grid:
-  `[Input Bird Image] | [Grad-CAM Activation Map] | [Superimposed Overlay]`
-- **Saved Location:** `outputs/explainability_gradcam/gradcam_grid_YYYYMMDD_HHMMSS.png`
+Draws heatmaps for 8 correct and 8 wrong predictions on validation photos and saves them to `outputs/gradcam/gradcam_16.png`.
 
----
+### Transfer learning (ResNet-18 / 34 / 50)
 
-## 5. Evaluation & Transfer Learning
-
-### Evaluate the From-Scratch Model:
-```bash
-python -m src.evaluation.Evaluate_test
-python -m src.evaluation.Evaluate_nobox
-```
-
-### Transfer-Learning Classification (ResNet-18 / 34 / 50):
-Train a pretrained ResNet using the CLI (`configs/cls_transfer.yaml` chooses `resnet18`, `resnet34`, or `resnet50`):
 ```bash
 python -m src.cli train --task classification --config configs/cls_transfer.yaml
-```
-
-Predict a single image with a saved checkpoint:
-```bash
 python -m src.cli predict --task classification --image path/to/bird.jpg --checkpoint outputs/classification/resnet18/best.pt
 ```
 
+`configs/cls_transfer.yaml` chooses the backbone (`resnet18`, `resnet34` or `resnet50`) and reads photos from `data_dir`. The reported ResNet-18 results come from `notebooks/transfer_learning.ipynb`, which trains on full photos from the Hugging Face copy of the dataset.
+
 ---
 
-## 6. Image Captioning
+## 4. Image Captioning
 
-The frozen custom encoder turns a photo into 81 regions x 512 numbers. An LSTM decoder with attention then writes the caption one word at a time, looking at the regions again before every word.
+The frozen encoder turns a photo into 81 regions × 512 numbers. An LSTM decoder with attention then writes the caption one word at a time, looking at the regions again before every word.
 
 ### Prepare the data (once)
 
-Needs `cvpr2016_cub/` (the human captions) in the repository root and the trained encoder at `outputs/square_288_400_wd005/best.pt`. Model weights are not stored in Git.
+Needs `cvpr2016_cub/` in the repository root and the trained encoder at `outputs/square_288_400_wd005/best.pt`.
 
 ```bash
 python -m src.data.preprocess
@@ -174,59 +182,81 @@ The colour check is the share of named colours (such as "red belly") that a pers
 
 ---
 
-## 7. Model Architecture Summary
+## 5. Colorization
 
-| Model File | Class Name | Architecture Summary | Parameters |
+Turns grayscale bird photos back into colour. The trained classification encoder reads the grey photo (frozen), and a U-Net decoder predicts the colours. Scored with PSNR and MAE against the original photo. Full guide: [`COLORING.md`](COLORING.md).
+
+```bash
+# Train (each run gets its own folder under outputs/colorization/)
+python -m src.cli train --task colorization --config configs/color.yaml
+
+# Score a run on the test photos
+python -m src.cli eval --task colorization --config configs/color.yaml --checkpoint outputs/colorization/<run>/best.pt --split test
+
+# Colour one photo
+python -m src.cli predict --task colorization --image path/to/bird.jpg --checkpoint outputs/colorization/<run>/best.pt
+```
+
+---
+
+## 6. Model Architecture Summary
+
+| Model File | Class Name | Architecture | Parameters |
 | :--- | :--- | :--- | :--- |
-| `src/models/baseline_cnn_v1.py` | `BaselineCNN_V1` | 4-Stage plain CNN, single conv per stage, MaxPool | ~440K |
-| `src/models/baseline_cnn_v2_residual.py` | `BaselineCNN_V2_Residual` | 5-Stage residual CNN, double convs per stage, 512 max channels | ~5.0M |
+| `src/models/baseline_cnn_v1.py` | `BaselineCNN_V1` | 4-stage plain CNN, one convolution per stage, max pooling | ~440K |
+| `src/models/baseline_cnn_v2_residual.py` | `BaselineCNN_V2_Residual` | 5-stage residual CNN, two convolutions per stage, up to 512 channels | ~5.0M |
 | `src/models/baseline_cnn_v3_resnet18.py` | `BaselineCNN_V3_ResNet18` | 18 weighted layers, ResNet-18 basic blocks, stride-2 downsampling | ~2.85M |
-| `src/models/baseline_cnn.py` | `BaselineCNN` | 25-Layer 5-Stage Residual CNN (`[2,2,3,3,2]` blocks) + Spatial Attention Pooling | ~12.8M |
-| `src/models/transfer.py` | `build_model` | ImageNet-pretrained ResNet-18 / 34 / 50 with 200-class head | ~11.3M (ResNet-18) |
+| `src/models/baseline_cnn.py` | `BaselineCNN` | Final encoder: 25-layer 5-stage residual CNN (`[2,2,3,3,2]` blocks) + spatial attention pooling | ~12.8M |
+| `src/models/color_unet.py` | `ColorUNet` | Frozen `BaselineCNN` stages + U-Net decoder for grayscale → colour | ~3.1M trained |
+| `src/models/transfer.py` | `build_model` | ImageNet-pretrained ResNet-18 / 34 / 50 with a 200-class head | ~11.3M (ResNet-18) |
 | `src/models/caption_decoder.py` | `CaptionDecoder` | LSTM (512) with word embeddings (256) and optional attention over 81 regions | ~4.3M with attention, ~3.0M without |
 
 ---
 
-## 8. Repository Layout
+## 7. Repository Layout
 
 ```text
 pixels-to-language/
-├── configs/                                  # Hyperparameters & run settings (cls_transfer, caption_lstm, caption_attention)
-├── notebooks/                                # Exploratory notebooks (EDA.ipynb, transfer_learning.ipynb)
-├── outputs/                                  # Experiment artifacts, logs & plots
+├── configs/                      # Run settings: cls_transfer, caption_lstm, caption_attention, color
+├── notebooks/                    # Experiments: EDA, transfer learning, colorization on Colab
+├── outputs/                      # Logs, curves, figures (model weights are not committed)
 ├── src/
-│   ├── data/                                 # Preprocessing and dataset pipelines
+│   ├── data/                     # Preprocessing and datasets
 │   │   ├── preprocess.py
 │   │   ├── clean_captions.py
-│   │   ├── save_grids.py                     # Frozen encoder output for every photo
-│   │   ├── caption_dataset.py                # Word list and caption batches
-│   │   └── dataset.py
-│   ├── evaluation/                           # Evaluation & metrics scripts
+│   │   ├── save_grids.py         # Frozen encoder output for every photo
+│   │   ├── caption_dataset.py    # Word list and caption batches
+│   │   ├── dataset.py
+│   │   └── color_dataset.py      # Grayscale / colour pairs
+│   ├── evaluation/               # Metrics and evaluation scripts
 │   │   ├── Evaluate_test.py
 │   │   ├── Evaluate_nobox.py
-│   │   ├── caption_metrics.py                # BLEU-4, ROUGE-L, colour check
+│   │   ├── caption_metrics.py    # BLEU-4, ROUGE-L, colour check
 │   │   ├── caption_predict.py
 │   │   ├── caption_report.py
-│   │   ├── caption_looks.py                  # Where attention looked
-│   │   └── metrics.py
-│   ├── models/                               # From-scratch & transfer learning architectures
+│   │   ├── caption_looks.py      # Where attention looked
+│   │   └── metrics.py            # Classification metrics, PSNR, MAE
+│   ├── models/                   # From-scratch, transfer, captioning and colorization models
 │   │   ├── baseline_cnn.py
 │   │   ├── baseline_cnn_v1.py
 │   │   ├── baseline_cnn_v2_residual.py
 │   │   ├── baseline_cnn_v3_resnet18.py
-│   │   ├── caption_decoder.py                # LSTM decoder and attention
+│   │   ├── caption_decoder.py    # LSTM decoder and attention
+│   │   ├── color_unet.py         # Frozen encoder + U-Net decoder
 │   │   └── transfer.py
-│   ├── training/                             # Training loops
+│   ├── training/                 # Training loops
 │   │   ├── train.py
 │   │   ├── caption_trainer.py
-│   │   ├── caption_check.py                  # Can it memorise 10 captions?
+│   │   ├── caption_check.py      # Can it memorise 10 captions?
+│   │   ├── train_color.py
 │   │   └── trainer.py
-│   ├── visualization/                        # Explainability & plotting tools
+│   ├── visualization/            # Grad-CAM, curves, colorization figures
 │   │   ├── gradcam.py
+│   │   ├── color_preview.py
 │   │   └── curves.py
-│   └── cli.py                                # Command line interface entry point
-├── PREPROCESSING.md                          # Data & caption preprocessing guide
-├── requirements.txt                          # Python package dependencies
-└── README.md                                 # Environment setup & replication guide
+│   └── cli.py                    # Command line entry point
+├── COLORING.md                   # Colorization guide
+├── PREPROCESSING.md              # Data and caption preprocessing
+├── requirements.txt
+└── README.md
 ```
-

@@ -1,3 +1,9 @@
+# Colouring model: frozen bird encoder + small U-Net decoder.
+#
+# Pipeline:
+#   1. Grey photo  -> copy into 3 channels (bird CNN expects RGB-shaped input)
+#   2. Frozen bird stages "read" the photo and keep skip maps
+#   3. Learned decoder grows the maps back up and paints RGB colour
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -27,22 +33,30 @@ class UpBlock(nn.Module):
 
 
 class ColorUNet(nn.Module):
-    """Use the frozen bird CNN to predict how much color to add to each pixel."""
+    """
+    Grey (1, H, W) in  ->  colour (3, H, W) out, values in [0, 1].
+    Output = grey copied into R, G, B + a learned colour change.
+
+    The bird encoder is frozen: only the decoder learns to paint colours.
+    """
 
     def __init__(self, bird: BaselineCNN):
         super().__init__()
         self.bird = bird
         # Freeze every bird weight. Colouring must not change Phase-1.
-        self.bird.requires_grad_(False)
+        for parameter in self.bird.parameters():
+            parameter.requires_grad = False
         self.bird.eval()
 
-        # Restore detail from the four earlier CNN stages.
+        # Decoder: stage5 (512 @ H/32) back up toward full resolution.
+        # Skip channels match BaselineCNN stages: 256, 128, 64, 32.
         self.up4 = UpBlock(512, 256, 256)
         self.up3 = UpBlock(256, 128, 128)
         self.up2 = UpBlock(128, 64, 64)
         self.up1 = UpBlock(64, 32, 32)
 
-        # Combine 32 features with the gray photo to predict RGB changes.
+        # Last step: grow to full size, look at the grey photo, predict the colour
+        # change for each pixel (how far R, G, B move away from grey).
         self.head = nn.Sequential(
             nn.Conv2d(32 + 1, 32, 3, padding=1, bias=False),
             nn.BatchNorm2d(32),
@@ -68,8 +82,8 @@ class ColorUNet(nn.Module):
 
     def forward(self, grey):
         # grey: (B, 1, H, W) in [0, 1]
-        gray_rgb = grey.repeat(1, 3, 1, 1)
-        normalised = (gray_rgb - self.mean) / self.std
+        grey_3 = grey.repeat(1, 3, 1, 1)
+        normalised = (grey_3 - self.mean) / self.std
 
         with torch.no_grad():
             s1, s2, s3, s4, s5 = self.bird.forward_stages(normalised)
@@ -81,9 +95,8 @@ class ColorUNet(nn.Module):
 
         # Back to full photo size, then add the colour change to the grey photo.
         x = F.interpolate(x, size=grey.shape[-2:], mode="bilinear", align_corners=False)
-        features = torch.cat([x, grey], dim=1)
-        color_change = self.head(features)
-        return (gray_rgb + color_change).clamp(0, 1)
+        x = torch.cat([x, grey], dim=1)
+        return (grey_3 + self.head(x)).clamp(0, 1)
 
 
 def build_color_model(bird_checkpoint=None, num_classes=200):
@@ -108,7 +121,7 @@ def load_trained_color_model(checkpoint):
     It holds the whole model (frozen bird + decoder), so no separate bird file is needed.
     Returns the model and the settings it was trained with.
     """
-    payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
     model = ColorUNet(BaselineCNN())
     model.load_state_dict(payload["model"])
     return model.eval(), payload["config"]

@@ -1,6 +1,26 @@
 # Accuracy and macro precision, recall, and F1.
 # Each species counts equally in the macro averages.
+# Colouring also uses PSNR and MAE on photos in [0, 1].
+import math
+
 import torch
+
+
+def psnr(pred, target):
+    """Peak Signal-to-Noise Ratio. Higher is better. Assumes values in [0, 1]."""
+    pred = torch.as_tensor(pred, dtype=torch.float32)
+    target = torch.as_tensor(target, dtype=torch.float32)
+    mse = torch.mean((pred - target) ** 2).item()
+    if mse <= 0.0:
+        return float("inf")
+    return 10.0 * math.log10(1.0 / mse)
+
+
+def mae(pred, target):
+    """Mean Absolute Error. Lower is better."""
+    pred = torch.as_tensor(pred, dtype=torch.float32)
+    target = torch.as_tensor(target, dtype=torch.float32)
+    return torch.mean(torch.abs(pred - target)).item()
 
 
 def classification_metrics(predictions, targets, num_classes):

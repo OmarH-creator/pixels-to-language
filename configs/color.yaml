@@ -1,0 +1,14 @@
+# Image colorization: frozen classification encoder + U-Net decoder.
+# Quick check:
+#   python -m src.cli train --task colorization --config configs/color.yaml --limit 10 --epochs 2
+# Full training:
+#   python -m src.cli train --task colorization --config configs/color.yaml
+
+data_dir: classification_data_square_288
+bird_checkpoint: outputs/square_288_400_wd005/best.pt   # trained classification encoder
+image_size: 288
+batch_size: 8
+epochs: 20
+learning_rate: 0.001
+output_dir: outputs/colorization
+# limit: 10   # use only N photos per split
