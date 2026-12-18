@@ -7,3 +7,4 @@ pyyaml
 transformers==4.57.0
 numpy
 scikit-image
+mlflow
