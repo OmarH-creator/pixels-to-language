@@ -199,7 +199,31 @@ python -m src.cli predict --task colorization --image path/to/bird.jpg --checkpo
 
 ---
 
-## 6. Model Architecture Summary
+## 6. Model Comparison
+
+Compares our models with ready-made ones on the same test photos and the same scores: BLIP for captions, Zhang et al. (ECCV 2016) for colorization. Results and discussion: [`COMPARISON.md`](COMPARISON.md).
+
+```bash
+python compare_blip.py    # captions: BLEU-4, ROUGE-L
+python compare_color.py   # colorization: PSNR, MAE
+```
+
+---
+
+## 7. Experiment Tracking (MLflow)
+
+Copies every finished run (classification, colorization, captioning) from `outputs/` into one MLflow dashboard. Nothing is trained again, and running it twice is safe.
+
+```bash
+python -m src.evaluation.replay_to_mlflow
+mlflow ui --backend-store-uri sqlite:///outputs/mlflow.db
+```
+
+Then open http://localhost:5000.
+
+---
+
+## 8. Model Architecture Summary
 
 | Model File | Class Name | Architecture | Parameters |
 | :--- | :--- | :--- | :--- |
@@ -213,7 +237,7 @@ python -m src.cli predict --task colorization --image path/to/bird.jpg --checkpo
 
 ---
 
-## 7. Repository Layout
+## 9. Repository Layout
 
 ```text
 pixels-to-language/
@@ -235,6 +259,7 @@ pixels-to-language/
 │   │   ├── caption_predict.py
 │   │   ├── caption_report.py
 │   │   ├── caption_looks.py      # Where attention looked
+│   │   ├── replay_to_mlflow.py   # Copies saved runs into MLflow
 │   │   └── metrics.py            # Classification metrics, PSNR, MAE
 │   ├── models/                   # From-scratch, transfer, captioning and colorization models
 │   │   ├── baseline_cnn.py
@@ -256,6 +281,9 @@ pixels-to-language/
 │   │   └── curves.py
 │   └── cli.py                    # Command line entry point
 ├── COLORING.md                   # Colorization guide
+├── COMPARISON.md                 # Benchmarks against BLIP and Zhang
+├── compare_blip.py               # Caption benchmark
+├── compare_color.py              # Colorization benchmark
 ├── PREPROCESSING.md              # Data and caption preprocessing
 ├── requirements.txt
 └── README.md
