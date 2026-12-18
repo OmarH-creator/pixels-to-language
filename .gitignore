@@ -3,9 +3,15 @@ __pycache__/
 .venv/
 venv/
 .idea/
+.vscode/
+.ipynb_checkpoints/
 
 # Downloaded datasets and generated training data.
 CUB_200_2011/
+*.tgz
+*.tar
+*.tar.gz
+/attributes.txt
 cvpr2016_cub/
 segmentations/
 prepared_data*/
