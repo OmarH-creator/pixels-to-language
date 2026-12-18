@@ -6,10 +6,31 @@
 #   python -m src.cli train --task colorization --config configs/color.yaml
 #   python -m src.cli eval --task colorization --config configs/color.yaml --checkpoint outputs\colorization\<run>\best.pt --split test
 #   python -m src.cli predict --task colorization --image path\to\bird.jpg --checkpoint outputs\colorization\<run>\best.pt
+#
+# Final models: put classification.pt, colorization.pt and captioning.pt in final_models/
+# (repository root), then predict needs no --checkpoint:
+#   python -m src.cli predict --task classification --image path\to\bird.jpg
 import argparse
+from src.evaluation.classify_predict import predict_species
 from pathlib import Path
 
 TASKS = ("classification", "caption", "colorization")
+FINAL = Path(__file__).resolve().parents[1] / "final_models"
+FINAL_FILES = {"classification": "classification.pt", "colorization": "colorization.pt", "caption": "captioning.pt"}
+
+
+def final_model(name):
+    path = FINAL / name
+    if not path.is_file():
+        raise SystemExit(
+            f"WARNING: model not found: {path}\n"
+            f"Make sure the models are in: {FINAL}\n"
+            "  final_models/classification.pt\n"
+            "  final_models/colorization.pt\n"
+            "  final_models/captioning.pt\n"
+            "Download them from the project's Google Drive link (README, 'Run the final models')."
+        )
+    return path
 
 
 def load_config(path):
@@ -33,8 +54,6 @@ def run_colorization(args, parser):
 
         train_color(load_config(args.config), limit=args.limit, epochs_override=args.epochs)
         return
-    if not args.checkpoint:
-        parser.error("--checkpoint is required for colorization.")
     if args.command == "eval":
         from src.training.train_color import eval_color
 
@@ -58,7 +77,7 @@ def main():
     predict = commands.add_parser("predict")
     predict.add_argument("--task", required=True, choices=TASKS)
     predict.add_argument("--image", required=True)
-    predict.add_argument("--checkpoint", help="Needed for classification and colorization. Captioning has a default.")
+    predict.add_argument("--checkpoint", help="Default: the task's file in final_models/.")
 
     evaluate = commands.add_parser("eval")
     evaluate.add_argument("--task", required=True, choices=("colorization",))
@@ -68,6 +87,8 @@ def main():
     evaluate.add_argument("--limit", type=int, help="Use only N photos per split (quick check).")
 
     args = parser.parse_args()
+    if args.command == "predict" and not args.checkpoint:
+        args.checkpoint = final_model(FINAL_FILES[args.task])
     if args.task == "colorization":
         run_colorization(args, parser)
         return
@@ -79,18 +100,17 @@ def main():
             return
         from src.evaluation.caption_predict import predict_caption
 
-        predict_caption(args.image, args.checkpoint or "outputs/caption/attention/best.pt")
+        # The caption decoder reads photos through the classification model.
+        encoder = FINAL / FINAL_FILES["classification"]
+        predict_caption(args.image, args.checkpoint, encoder if encoder.is_file() else None)
         return
     if args.command == "train":
         from src.training.trainer import train_model
 
         train_model(load_config(args.config))
         return
-    if not args.checkpoint:
-        parser.error("--checkpoint is required for classification.")
-    from src.training.trainer import predict_image
 
-    predict_image(args.image, args.checkpoint)
+    predict_species(args.image, args.checkpoint)
 
 
 if __name__ == "__main__":
